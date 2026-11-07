@@ -32,3 +32,35 @@ Verification: `npm test`, `npm run build`; workout-specific tests: `npm run test
 Manual checks before release: small-phone layout, keyboard checkboxes/details, stage ordering,
 exercise check-off → stage completion, timer during tab changes, reload persistence, dark mode,
 and a signed-in two-device sync when the backend is ready.
+
+
+## Personal lists
+
+Open **More → Lists** to create/rename lists, add/edit tasks and check/uncheck them.
+Enter submits a new task; completed tasks fold away. Deleting a list or task requires
+confirmation. There are no timed reminders, notification permissions, recurring tasks,
+third-party account connections, XP or streak effects.
+
+List data lives in the existing golf store (`lists`), so local save and JSON backup/import
+include it. Old stores normalize to empty lists without changing their training records.
+Signed-in sync uses the existing private `user_data` golf store; no database tables or
+policies change. As before, signing out leaves the on-device data in place—this is not
+an account-isolated local vault and should be used on your own device.
+
+Each list/task has a stable ID; text/name and completion have separate timestamped
+registers. Merging preserves independent edits; newer updates to the same field win
+(with deterministic tie-breaking). Tombstones are retained indefinitely, and deletion
+wins even over later offline edits. Deleted lists keep children hidden, including tasks
+added by a stale device. Recreating a deleted item requires a new ID.
+
+Same-account clean pulls reconcile list registers too, and the final sync apply retains
+list edits made while a request was pending. This helps repair whole-store upload races
+on the next successful sync; it is eventual reconciliation, not server-side transactions
+or a guarantee across devices running old app versions. Concurrent edits of the same
+field do not retain revision history, and clocks on unseen devices can affect which
+value wins. Backups remain recommended.
+
+Verification: `npm run test:lists` tests reducers, JSON persistence, merge conflicts and
+server-rendered UI. Before release, manually check narrow-phone layout, keyboard focus,
+Enter-to-add, edit/cancel, confirmed deletion, completed-task reopening, dark mode,
+account transitions and two signed-in devices (including offline edits and reconnects).

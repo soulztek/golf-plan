@@ -48,7 +48,7 @@ export interface CloudApi {
  * useCloud: wire an app's local state to Supabase.
  * apply(store, ui) is called when the cloud has newer data.
  */
-export function useCloud(app: AppId, store: any, ui: any, apply: (s: any, u: any) => void, normalize: (x: any) => any, normUi: (x: any) => any, opts: { mergeStore?: (local: any, remote: any) => any; household?: boolean } = {}): CloudApi {
+export function useCloud(app: AppId, store: any, ui: any, apply: (s: any, u: any) => void, normalize: (x: any) => any, normUi: (x: any) => any, opts: { mergeStore?: (local: any, remote: any) => any; mergeCleanStore?: (local: any, remote: any) => any; household?: boolean } = {}): CloudApi {
   const mergeStore = opts.mergeStore || mergeStores; const useHousehold = opts.household !== false;
   const api = sb(app);
   const [ready, setReady] = useState(false);
@@ -70,6 +70,7 @@ export function useCloud(app: AppId, store: any, ui: any, apply: (s: any, u: any
     setStatus("syncing");
     const uid = s.user.id; let meta = loadMeta(app);
     if (meta.uid !== uid) meta = { uid, prevUid: meta.uid, hid: undefined, shadow: {} };
+    const switchingAccount = !!(meta.prevUid && meta.prevUid !== uid && !meta.privSeen);
     let st = cur.current.store, u = cur.current.ui;
     const startHash = hash(stableJson({ store: st, ui: u }));
     const dirty = startHash !== meta.privHash;
@@ -84,9 +85,9 @@ export function useCloud(app: AppId, store: any, ui: any, apply: (s: any, u: any
       const remS = normalize(rStore.data), remU = normUi(rUi ? rUi.data : {});
       remoteHash = hash(stableJson({ store: remS, ui: remU }));
       if (seen !== meta.privSeen) {
-        if (meta.prevUid && meta.prevUid !== uid && !meta.privSeen) { st = remS; u = remU; } // a different account used this phone before: take this account's data
+        if (switchingAccount) { st = remS; u = remU; } // a different account used this phone before: take this account's data
         else if (dirty) { st = mergeStore(st, remS); u = mergeUi(u, remU); }
-        else { st = remS; u = remU; }
+        else { st = opts.mergeCleanStore ? opts.mergeCleanStore(st, remS) : remS; u = remU; }
       }
     }
 
@@ -131,7 +132,11 @@ export function useCloud(app: AppId, store: any, ui: any, apply: (s: any, u: any
 
     meta.privSeen = newSeen; meta.privHash = finalHash; meta.at = Date.now(); meta.prevUid = undefined;
     saveMeta(app, meta);
-    if (!same(st, cur.current.store) || !same(u, cur.current.ui)) apply(st, u);
+    // Reconcile register-based features once more: the user may have edited a
+    // list while the network was pending. Never merge across account switches.
+    // finalHash still describes the uploaded copy, so retained edits sync next.
+    const applying = !switchingAccount && opts.mergeCleanStore ? opts.mergeCleanStore(cur.current.store, st) : st;
+    if (!same(applying, cur.current.store) || !same(u, cur.current.ui)) apply(applying, u);
     setLastSync(meta.at); setStatus("synced"); setError("");
   };
 

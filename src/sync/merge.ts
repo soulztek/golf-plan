@@ -1,3 +1,4 @@
+import { mergeLists } from "../listData";
 // Pure sync logic (no network, no React) so it can be unit-tested.
 //
 // Two kinds of data:
@@ -222,6 +223,7 @@ export function mergeGolfStores(local: any, remote: any): any {
   delete base.brain; delete base.scripts;
   const unionBy = (a: any[] = [], b: any[] = [], key: (x: any) => string) => { const seen = new Set(a.map(key)); return [...a, ...b.filter((x) => !seen.has(key(x)))]; };
   const byDate = (a: any, b: any) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  base.lists = mergeLists(local.lists, remote.lists);
   base.logs = unionBy(local.logs, remote.logs, (x) => `${x.date}|${x.kind}|${x.value}`).sort(byDate);
   base.tests = unionBy(local.tests, remote.tests, (x) => x.date).sort(byDate);
   base.assess = unionBy(local.assess, remote.assess, (x) => x.date).sort(byDate);

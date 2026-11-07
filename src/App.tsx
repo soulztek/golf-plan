@@ -5,6 +5,8 @@ import {
 } from "./kit";
 import { useRef } from "react";
 import { SimpleWorkout } from "./SimpleWorkout";
+import { PersonalLists } from "./PersonalLists";
+import { ListData, emptyLists, normalizeLists, updateLists, reconcileGolfLists } from "./listData";
 import { SIMPLE_BLOCKS, finishSimpleBlock } from "./workoutPlan";
 import { DemoBlock, demoKind, demoThumb } from "./Demo";
 import { BottomNav, Hero, HeroTitle, ScreenTitle, StatCard, CategoryCard, WorkoutCard, ExerciseRow, MenuRow, SectionTitle, Chip, Bar, Icon, PHOTO, I, IconDot, Tick, CARD, NAV_H, NAV_BOTTOM } from "./Shell";
@@ -34,7 +36,7 @@ interface GameRec { date: string; id: string; score: number; }
 interface TestRec { date: string; v: Record<string, string>; }
 interface WedgeRec { date: string; ladder: "A" | "B"; hits: number[]; shots: number[]; done?: boolean; }
 interface RewardRec { date: string; kind: string; id: string; }
-interface Store { days: Record<string, DayRec>; logs: LogEntry[]; assess: AssessRec[]; games: GameRec[]; tests: TestRec[]; wedge: WedgeRec[]; startDate?: string; seeded?: boolean; rewards?: RewardRec[]; badges?: { id: string; date: string }[]; ifThen?: string[]; }
+interface Store { lists?: ListData; days: Record<string, DayRec>; logs: LogEntry[]; assess: AssessRec[]; games: GameRec[]; tests: TestRec[]; wedge: WedgeRec[]; startDate?: string; seeded?: boolean; rewards?: RewardRec[]; badges?: { id: string; date: string }[]; ifThen?: string[]; }
 
 const STORE_KEY = "golf-speed-plan-v1";
 const TZ = "America/New_York";
@@ -576,10 +578,10 @@ function clockParts(h: number) { const total = Math.round(h * 60); const hh = Ma
 function fmtHour(h: number): string { const p = clockParts(h); return `${p.c} ${p.mer}`; }
 function fmtRange(a: number, b: number): string { const x = clockParts(a); const y = clockParts(b); return x.mer === y.mer ? `${x.c}-${y.c} ${y.mer}` : `${x.c} ${x.mer}-${y.c} ${y.mer}`; }
 function mmss(s: number): string { const v = Math.max(0, Math.round(s)); return `${Math.floor(v / 60)}:${pad(v % 60)}`; }
-function emptyStore(): Store { return { days: {}, logs: [SEED_LOG], assess: [], games: [], tests: [], wedge: [], seeded: true }; }
+function emptyStore(): Store { return { days: {}, logs: [SEED_LOG], assess: [], games: [], tests: [], wedge: [], lists: emptyLists(), seeded: true }; }
 function normalize(parsed: Partial<Store>): Store {
   const logs = parsed.logs || [];
-  return { days: parsed.days || {}, logs: parsed.seeded ? logs : [SEED_LOG, ...logs], assess: parsed.assess || [], games: parsed.games || [], tests: parsed.tests || [], wedge: Array.isArray(parsed.wedge) ? parsed.wedge : [], startDate: parsed.startDate, seeded: true, rewards: Array.isArray(parsed.rewards) ? parsed.rewards : [], badges: Array.isArray(parsed.badges) ? parsed.badges : [], ifThen: Array.isArray(parsed.ifThen) ? parsed.ifThen : undefined };
+  return { lists: normalizeLists(parsed.lists), days: parsed.days || {}, logs: parsed.seeded ? logs : [SEED_LOG, ...logs], assess: parsed.assess || [], games: parsed.games || [], tests: parsed.tests || [], wedge: Array.isArray(parsed.wedge) ? parsed.wedge : [], startDate: parsed.startDate, seeded: true, rewards: Array.isArray(parsed.rewards) ? parsed.rewards : [], badges: Array.isArray(parsed.badges) ? parsed.badges : [], ifThen: Array.isArray(parsed.ifThen) ? parsed.ifThen : undefined };
 }
 function loadStore(): { store: Store; ok: boolean } {
   try {
@@ -1073,7 +1075,7 @@ export default function App() {
   const [openEx, setOpenEx] = useState<number | null>(null);
   const [ui, setUi] = useState<UiPrefs>(loadUi());
   // Optional cloud sync (More › Settings › Account). Local-first; all golf data is private to you.
-  const cloud = useCloud("golf", store, ui, (s, u) => { setStore(s); setUi(u); }, normalize, (u: any) => (u && typeof u === "object" ? u : {}), { mergeStore: mergeGolfStores, household: false });
+  const cloud = useCloud("golf", store, ui, (s, u) => { setStore(s); setUi(u); }, normalize, (u: any) => (u && typeof u === "object" ? u : {}), { mergeStore: mergeGolfStores, mergeCleanStore: reconcileGolfLists, household: false });
   const [toasts, setToasts] = useState<any[]>([]);
   const [timerStart, setTimerStart] = useState<{ id: string; at: number } | null>(null);
   const [ifEdit, setIfEdit] = useState<boolean>(false);
@@ -1404,7 +1406,7 @@ export default function App() {
       )}
     </div>
   ) : null;
-  const moreTitles: Record<string, string> = { badges: "Badge shelf", why: "Why it works", plan: "Weekly plan", phases: "12 weeks", log: "Log + backup", assess: "Tests", food: "Food", drills: "Drills + how-to", settings: "Settings", today: "Full day view" };
+  const moreTitles: Record<string, string> = { lists: "Lists", badges: "Badge shelf", why: "Why it works", plan: "Weekly plan", phases: "12 weeks", log: "Log + backup", assess: "Tests", food: "Food", drills: "Drills + how-to", settings: "Settings", today: "Full day view" };
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg)", color: "var(--text)" }}>
@@ -1854,7 +1856,8 @@ export default function App() {
 
       {nav === "more" && tab === "menu" && (
         <Fragment>
-          <ScreenTitle title="More" sub="Plan, history, tests and settings" />
+          <ScreenTitle title="More" sub="Lists, plan, history, tests and settings" />
+          <MenuRow icon="list" title="Lists" sub="Add tasks, tick them off, keep it simple" onClick={() => setTab("lists")} />
           <MenuRow icon="award" title="Badge shelf" sub={`${(store.badges || []).length} of ${BADGES.length} badges · level ${lvl.cur.name} · ${xp.toLocaleString()} XP`} onClick={() => setTab("badges")} />
           <MenuRow icon="bulb" title="Why it works" sub="The ADHD-friendly principles behind the app" onClick={() => setTab("why")} />
           <MenuRow icon="calendar" title="Weekly plan" sub="Every day, minute by minute" onClick={() => setTab("plan")} />
@@ -1869,6 +1872,7 @@ export default function App() {
         </Fragment>
       )}
       {nav === "more" && tab !== "menu" && <ScreenTitle title={moreTitles[tab] || "More"} onBack={() => setTab("menu")} />}
+      {nav === "more" && tab === "lists" && <PersonalLists data={store.lists} onAction={(action) => setStore((current) => ({ ...current, lists: updateLists(current.lists, action) }))} />}
       {nav === "more" && tab === "badges" && (() => {
         const owned: Record<string, string> = {}; (store.badges || []).forEach((b) => { owned[b.id] = b.date; });
         const bonusIds = Array.from(new Set((store.rewards || []).filter((r) => r.kind === "bonus").map((r) => r.id)));
