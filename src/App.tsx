@@ -4,6 +4,8 @@ import {
   LineChart, Columns, CalendarHeatmap, DayView, Metrics, LinkCards, Fragment, useState, useEffect, useMemo, useGrokTheme,
 } from "./kit";
 import { useRef } from "react";
+import { SimpleWorkout } from "./SimpleWorkout";
+import { SIMPLE_BLOCKS, finishSimpleBlock } from "./workoutPlan";
 import { DemoBlock, demoKind, demoThumb } from "./Demo";
 import { BottomNav, Hero, HeroTitle, ScreenTitle, StatCard, CategoryCard, WorkoutCard, ExerciseRow, MenuRow, SectionTitle, Chip, Bar, Icon, PHOTO, I, IconDot, Tick, CARD, NAV_H, NAV_BOTTOM } from "./Shell";
 import { DEMOS, FEDB_USED } from "./demos.generated";
@@ -1650,9 +1652,22 @@ export default function App() {
 
       {nav === "workout" && !curW && (
         <Fragment>
-          <Hero photo={PHOTO.bunker} height={240} position="50% 40%" fade={false}>
-            <HeroTitle title="Workouts" sub={workItems.length ? `${workItems.filter((i) => i.done).length} of ${workItems.length} ${workItems.length === 1 ? "session" : "sessions"} done today` : "No main session today: mobility and hips only"} />
-          </Hero>
+          <SimpleWorkout date={todayIso} drills={drillDone} strengthDay={liftDay} roundDay={roundDay} testingDay={isTestingDay}
+            onToggle={toggleDrill}
+            onStart={(phase) => setTimerStart((current) => current?.id === `simple:${todayIso}:${phase}` ? current : { id: `simple:${todayIso}:${phase}`, at: Date.now() })}
+            onFinish={(phase) => {
+              const k = phase === "stretch" ? "mobility" : "strength";
+              const next = finishSimpleBlock(rec, phase);
+              if (next === rec) return;
+              patchDay((cur) => finishSimpleBlock(cur, phase));
+              setTimerStart(null);
+              if (!rec.c[k]) celebrate(k, false);
+            }}
+            timer={(phase) => <SessionTimer items={SIMPLE_BLOCKS[phase].exercises.map((e) => ({ name: e.name, min: e.minutes }))}
+              totalMin={SIMPLE_BLOCKS[phase].minutes} startedAt={timerStart?.id === `simple:${todayIso}:${phase}` ? timerStart.at : null}
+              onStart={() => setTimerStart({ id: `simple:${todayIso}:${phase}`, at: Date.now() })} onStop={() => setTimerStart(null)} />}
+          />
+          <Section heading="Other training + original plan" caption="TheStack, hip work, minimum versions and your original sessions are still here." collapsible defaultOpen={false}>
           {easeText && <EaseNote text={easeText} />}
           {workItems.length > 0 && <Section heading="Today's sessions"><TapList items={workItems} onTap={toggle} {...minProps} /></Section>}
           <SectionTitle>Today</SectionTitle>
@@ -1665,6 +1680,7 @@ export default function App() {
             </Section>
           )}
           <MenuRow icon="book" title="All drills + how-to demos" sub="Power, hips, golf, scores" onClick={() => go("drills")} />
+          </Section>
         </Fragment>
       )}
 
