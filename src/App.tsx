@@ -6,6 +6,8 @@ import {
 import { useRef } from "react";
 import { SimpleWorkout } from "./SimpleWorkout";
 import { PersonalLists } from "./PersonalLists";
+import { BuddyPanel } from "./BuddyPanel";
+import { completedSessions } from "./lib/buddy";
 import { ListData, emptyLists, normalizeLists, updateLists, reconcileGolfLists } from "./listData";
 import { SIMPLE_BLOCKS, finishSimpleBlock } from "./workoutPlan";
 import { DemoBlock, demoKind, demoThumb } from "./Demo";
@@ -1233,6 +1235,8 @@ export default function App() {
   const wPct = (w: WedgeRec) => { const sh = w.shots.reduce((a, b) => a + b, 0); return sh ? Math.round((w.hits.reduce((a, b) => a + b, 0) / sh) * 100) : 0; };
   const labelFor = (p: DayPlan, k: CheckKey): string => `${p.labels[k] || BASE_LABELS[k]}${k === "wedges" && p === plan ? ` · Ladder ${nextLadder}` : ""}`;
   const items = plan.checks.map((k) => ({ key: k, label: labelFor(plan, k), done: !!rec.c[k] }));
+  // Finished training sessions only (never habits, never missed days). Powers Share + Buddy.
+  const shareable = completedSessions(rec as any, (k) => labelFor(plan, k as CheckKey));
   const doneCount = items.filter((i) => i.done).length;
   const currentBlock = blocks.find((b) => hourNow >= b.s && hourNow < b.e);
   const nextBlock = blocks.find((b) => b.s > hourNow);
@@ -1406,7 +1410,7 @@ export default function App() {
       )}
     </div>
   ) : null;
-  const moreTitles: Record<string, string> = { lists: "Lists", badges: "Badge shelf", why: "Why it works", plan: "Weekly plan", phases: "12 weeks", log: "Log + backup", assess: "Tests", food: "Food", drills: "Drills + how-to", settings: "Settings", today: "Full day view" };
+  const moreTitles: Record<string, string> = { lists: "Lists", badges: "Badge shelf", why: "Why it works", plan: "Weekly plan", phases: "12 weeks", log: "Log + backup", assess: "Tests", food: "Food", drills: "Drills + how-to", settings: "Settings", today: "Full day view", buddy: "Buddy" };
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg)", color: "var(--text)" }}>
@@ -1647,6 +1651,7 @@ export default function App() {
             </Section>
           )}
 
+          {shareable.length > 0 && <MenuRow icon="share" title="Share today's win" sub={shareable.map((x) => x.title).join(", ")} onClick={() => go("buddy")} />}
           <MenuRow icon="food" title="Food + water guide" sub="Protein, water, meal timing" onClick={() => go("food")} />
           {!store.startDate && <Button label="Start week 1 today" onClick={() => setStore((st) => ({ ...st, startDate: todayIso }))} />}
         </Fragment>
@@ -1654,7 +1659,7 @@ export default function App() {
 
       {nav === "workout" && !curW && (
         <Fragment>
-          <SimpleWorkout date={todayIso} drills={drillDone} strengthDay={liftDay} roundDay={roundDay} testingDay={isTestingDay}
+          <SimpleWorkout onShare={() => go("buddy")} date={todayIso} drills={drillDone} strengthDay={liftDay} roundDay={roundDay} testingDay={isTestingDay}
             onToggle={toggleDrill}
             onStart={(phase) => setTimerStart((current) => current?.id === `simple:${todayIso}:${phase}` ? current : { id: `simple:${todayIso}:${phase}`, at: Date.now() })}
             onFinish={(phase) => {
@@ -1857,6 +1862,7 @@ export default function App() {
       {nav === "more" && tab === "menu" && (
         <Fragment>
           <ScreenTitle title="More" sub="Lists, plan, history, tests and settings" />
+          <MenuRow icon="users" title="Buddy + share" sub="Share a finished session, cheer on a friend" onClick={() => setTab("buddy")} />
           <MenuRow icon="list" title="Lists" sub="Add tasks, tick them off, keep it simple" onClick={() => setTab("lists")} />
           <MenuRow icon="award" title="Badge shelf" sub={`${(store.badges || []).length} of ${BADGES.length} badges · level ${lvl.cur.name} · ${xp.toLocaleString()} XP`} onClick={() => setTab("badges")} />
           <MenuRow icon="bulb" title="Why it works" sub="The ADHD-friendly principles behind the app" onClick={() => setTab("why")} />
@@ -1872,6 +1878,7 @@ export default function App() {
         </Fragment>
       )}
       {nav === "more" && tab !== "menu" && <ScreenTitle title={moreTitles[tab] || "More"} onBack={() => setTab("menu")} />}
+      {nav === "more" && tab === "buddy" && <BuddyPanel cloud={cloud} today={todayIso} sessions={shareable} onOpenSettings={() => setTab("settings")} />}
       {nav === "more" && tab === "lists" && <PersonalLists data={store.lists} onAction={(action) => setStore((current) => ({ ...current, lists: updateLists(current.lists, action) }))} />}
       {nav === "more" && tab === "badges" && (() => {
         const owned: Record<string, string> = {}; (store.badges || []).forEach((b) => { owned[b.id] = b.date; });

@@ -11,6 +11,9 @@ export const CARD: any = { background: "var(--card)", borderRadius: R.card, boxS
 
 // ---------- Inline line icons (Lucide-style, 24 grid, stroke 1.75) ----------
 const PATHS: Record<string, ReactNode> = {
+  share: <><path d="M12 3v12" /><path d="m7 8 5-5 5 5" /><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></>,
+  users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>,
+  send: <><path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" /></>,
   home: <><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></>,
   daily: <><path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" /><path d="m9 16 2 2 4-4" /></>,
   workout: <><rect x="5" y="6" width="3.5" height="12" rx="1.25" /><rect x="15.5" y="6" width="3.5" height="12" rx="1.25" /><path d="M2.5 9.5v5" /><path d="M21.5 9.5v5" /><path d="M8.5 12h7" /></>,

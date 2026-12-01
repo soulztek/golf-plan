@@ -12,6 +12,7 @@ type Props = {
   onFinish: (phase: SimplePhase) => void;
   onStart: (phase: SimplePhase) => void;
   timer: (phase: SimplePhase) => ReactNode;
+  onShare?: () => void;
 };
 const button: React.CSSProperties = { minHeight: 48, padding: "12px 18px", borderRadius: 18, border: "none", background: "var(--ink)", color: "var(--on-ink)", fontSize: 15, fontWeight: 600, cursor: "pointer", width: "100%" };
 
@@ -67,6 +68,7 @@ export function SimpleWorkout(props: Props) {
         </>}
       </section>;
     })}
+    {strengthDone && props.onShare && <button style={{ ...button, background: "var(--fill2)", color: "var(--text)" }} onClick={props.onShare}>Share this session</button>}
     {strengthDone && <p role="status" style={{ margin: 0, fontSize: 14, color: "var(--text2)" }}>Session complete. Your existing mobility and strength check-ins are updated—no duplicate XP.</p>}
   </div>;
 }
